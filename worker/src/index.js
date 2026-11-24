@@ -45,7 +45,14 @@ async function lookup(url) {
       const r = await fetch(`${url.origin}/products/${m[1]}.json`, { headers: { 'User-Agent': UA, Accept: 'application/json' } });
       if (r.ok && (r.headers.get('content-type') || '').includes('json')) {
         const p = fromShopify(await r.json(), url.toString());
-        if (p?.name) return p;
+        if (p?.name) {
+          // Shopify also publishes the store's own name.
+          try {
+            const meta = await fetch(`${url.origin}/meta.json`, { headers: { 'User-Agent': UA, Accept: 'application/json' } });
+            if (meta.ok) p.site = (await meta.json())?.name || '';
+          } catch { /* optional */ }
+          return p;
+        }
       }
     } catch { /* not Shopify */ }
   }

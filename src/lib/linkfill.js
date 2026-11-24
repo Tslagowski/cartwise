@@ -49,3 +49,24 @@ export function guessBrand({ host, vendor = '', publisher = '', domainBrands = {
   if (same) return same.brand;
   return cleanPublisher(publisher);
 }
+
+/** A readable store name from a hostname when nothing better is known ("thursdayboots.com" -> "Thursdayboots"). */
+export function prettyHost(host) {
+  const parts = String(host || '').split('.').filter(Boolean);
+  if (!parts.length) return '';
+  // Use the label before the public suffix (handles co.uk, com.au).
+  const twoPart = /^(co|com|org|net)$/.test(parts[parts.length - 2] || '') && parts.length > 2;
+  const label = parts[parts.length - (twoPart ? 3 : 2)] || parts[0];
+  return label.charAt(0).toUpperCase() + label.slice(1);
+}
+
+/**
+ * Where a wish was probably bought, from its link: the store name you used for this site before,
+ * then the store's own name for itself (site name), then a tidy version of the hostname.
+ * No link -> '' (better blank than wrong).
+ */
+export function storeForLink({ url, site = '', hostStores = {} }) {
+  const host = hostOf(url);
+  if (!host) return '';
+  return hostStores[host] || cleanPublisher(site) || prettyHost(host);
+}

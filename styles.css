@@ -524,3 +524,6 @@ li.flash .swipe-content, .chip.flash { animation: flash 1.6s ease-out; }
 .link-status[hidden] { display: none; }
 .spinner { flex: none; width: 14px; height: 14px; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--accent) 30%, transparent); border-top-color: var(--accent); animation: spin .7s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+/* v0.9.4: one-tap store choices on the trip form */
+.store-chips { margin-top: -4px; }

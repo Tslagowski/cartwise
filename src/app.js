@@ -10,7 +10,7 @@ import { scanBarcode } from './scanner.js';
 import { runningLow, addBoughtDate } from './lib/restock.js';
 import { addSize, removeSize, sizeSuggestions } from './lib/sizes.js';
 import { SORTS, GROUPS, sortWants, rankBetween, normalizeRanks } from './lib/wantsort.js';
-import { extractUrl, hostOf, cleanTitle, guessBrand } from './lib/linkfill.js';
+import { extractUrl, hostOf, cleanTitle, guessBrand, storeForLink } from './lib/linkfill.js';
 
 // ---------- state ----------
 let S = { stores: [], products: [], trips: [], lines: [], wants: [], groceries: [], settings: [] };
@@ -738,16 +738,21 @@ async function shopifyLookup(url) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 8000);
   try {
-    const res = await fetch(`${u.origin}/products/${m[1]}.json`, { signal: ctrl.signal });
+    const [res, meta] = await Promise.all([
+      fetch(`${u.origin}/products/${m[1]}.json`, { signal: ctrl.signal }),
+      fetch(`${u.origin}/meta.json`, { signal: ctrl.signal }).catch(() => null),
+    ]);
     if (!res.ok) return null;
     const p = (await res.json())?.product;
     if (!p) return null;
+    let site = '';
+    try { if (meta?.ok) site = (await meta.json())?.name || ''; } catch {}
     const vid = u.searchParams.get('variant');
     const variant = (vid && p.variants?.find((v) => String(v.id) === vid)) || p.variants?.[0];
     const img = (variant?.image_id && p.images?.find((i) => i.id === variant.image_id)) || p.images?.[0] || p.image;
     let image = img?.src || '';
     if (image) { const iu = new URL(image); iu.searchParams.set('width', '1000'); image = iu.toString(); }
-    return { image, title: p.title || '', brand: p.vendor || '', price: variant?.price != null ? Number(variant.price) : null, variant: vid && variant?.title && variant.title !== 'Default Title' ? variant.title : '' };
+    return { image, title: p.title || '', brand: p.vendor || '', site, price: variant?.price != null ? Number(variant.price) : null, variant: vid && variant?.title && variant.title !== 'Default Title' ? variant.title : '' };
   } catch {
     return null;
   } finally {
@@ -835,6 +840,7 @@ function openWant(w) {
   w = w || { id: newId(), status: 'open', createdAt: new Date().toISOString(), category: ui.wantFilter !== 'All' && ui.wantFilter !== 'Bought' ? ui.wantFilter : 'Other', priority: 'Medium', v: SCHEMA };
   let image = w.image || '';
   let sitePrice = null;
+  let siteName = '';
   const body = `
     <div class="group-box form link-box">
       <label>Product link<input name="url" type="url" inputmode="url" value="${esc(w.url)}" placeholder="Paste a link to fill this in" autocomplete="off"></label>
@@ -955,6 +961,7 @@ function openWant(w) {
         const svc = shop ? null : await workerLookup(url);
         if (shop) {
           ({ title, brand, image: img, price, variant } = shop);
+          publisher = shop.site || '';
         } else if (svc && !svc.error) {
           ({ name: title, brand, image: img, price, variant = '', site: publisher } = svc);
         } else {
@@ -962,6 +969,7 @@ function openWant(w) {
           ({ title, image: img, publisher } = pv);
           if (pv.left != null && pv.left <= 2) setTimeout(() => toast(pv.left ? `${pv.left} free lookup${pv.left === 1 ? '' : 's'} left today (Shopify stores don’t count)` : 'That was today’s last free lookup (Shopify stores don’t count)'), 2600);
         }
+        if (publisher) siteName = publisher;
         brand = guessBrand({ host, vendor: brand, publisher, domainBrands: getSetting('domainBrands', {}), wants: S.wants });
         const name = cleanTitle(title, { brand, publisher });
         set('name', name);
@@ -971,7 +979,13 @@ function openWant(w) {
           setImage(await savePhoto(img));
           filled.push('photo');
         }
-        if (price != null) { sitePrice = price; filled.push(`price (${formatMoney(price)})`); }
+        if (price != null) {
+          sitePrice = price;
+          filled.push(`price (${formatMoney(price)})`);
+          // No target yet? Start it at today's price on the site (never overwrites one you typed).
+          const tp = $('[name=targetPrice]', d);
+          if (tp && !tp.value.trim()) { tp.value = price.toFixed(2); filled.push('target price'); }
+        }
         // Guess the category from the brand and product name, unless you've picked one.
         if (!categoryTouched) {
           const cat = classifyWant(brandEl.value, $('[name=name]', d).value).category;
@@ -1033,6 +1047,7 @@ function openWant(w) {
         notes: $('[name=notes]', d).value.trim(),
         image,
         ...(sitePrice != null ? { sitePrice, sitePriceAt: today() } : {}),
+        ...(siteName ? { site: siteName } : {}),
       };
     };
     $('[data-save]', d).onclick = async () => {
@@ -1168,17 +1183,41 @@ async function deleteWant(w) {
   await reload();
   toast(`Deleted ${w.name}`, { label: 'Undo', run: async () => { await write([{ store: 'wants', put: w }]); reload(); } });
 }
+// Store for a wish purchase: from its link (what you called that site before, the store's own
+// name, or the hostname). No link -> blank, never the last store you happened to use.
+function wishStoreOptions(w) {
+  const host = hostOf(w.url);
+  const guess = storeForLink({ url: w.url, site: w.site, hostStores: getSetting('hostStores', {}) });
+  return {
+    storeName: guess,
+    noLastStore: true,
+    storeHints: [guess, w.brand],
+    rememberStore: async (storeName) => {
+      if (!host || !storeName) return;
+      const map = getSetting('hostStores', {});
+      if (map[host] !== storeName) await putSetting('hostStores', { ...map, [host]: storeName });
+    },
+  };
+}
 function buyWant(w) {
+  const opts = wishStoreOptions(w);
   openPurchase({
-    prefill: [{ name: w.name, brand: w.brand, price: w.targetPrice ?? '' }],
-    onSaved: () => write([{ store: 'wants', put: { ...w, status: 'bought', boughtAt: new Date().toISOString() } }]),
+    ...opts,
+    prefill: [{ name: w.name, brand: w.brand, price: w.targetPrice ?? w.sitePrice ?? '' }],
+    onSaved: async ({ storeName }) => {
+      await opts.rememberStore(storeName);
+      await write([{ store: 'wants', put: { ...w, status: 'bought', boughtAt: new Date().toISOString() } }]);
+    },
   });
 }
 async function markWantBought(w) {
   await write([{ store: 'wants', put: { ...w, status: 'bought', boughtAt: new Date().toISOString() } }]);
   haptic();
   await reload();
-  toast('Moved to Bought', { label: 'Log price', run: () => openPurchase({ prefill: [{ name: w.name, brand: w.brand, price: w.targetPrice ?? '' }] }) });
+  toast('Moved to Bought', { label: 'Log price', run: () => {
+    const opts = wishStoreOptions(w);
+    openPurchase({ ...opts, prefill: [{ name: w.name, brand: w.brand, price: w.targetPrice ?? w.sitePrice ?? '' }], onSaved: ({ storeName }) => opts.rememberStore(storeName) });
+  } });
 }
 
 // =====================================================================
@@ -1332,7 +1371,7 @@ function wireLine(el) {
   updateLineMeta(el);
 }
 
-function openPurchase({ trip, prefill = [], storeName, onSaved } = {}) {
+function openPurchase({ trip, prefill = [], storeName, noLastStore = false, storeHints = [], onSaved } = {}) {
   const storesById = byId(S.stores), productsById = byId(S.products);
   let lines = prefill;
   if (trip) {
@@ -1342,12 +1381,17 @@ function openPurchase({ trip, prefill = [], storeName, onSaved } = {}) {
     });
   }
   if (!lines.length) lines = [{}];
-  const defStore = trip ? storesById[trip.storeId]?.name : storeName || store('lastStore') || '';
+  const defStore = trip ? storesById[trip.storeId]?.name : storeName || (noLastStore ? '' : store('lastStore')) || '';
+  // One-tap store choices: hints for this purchase, then your most recent stores.
+  const recentStores = [...S.trips].sort((a, b) => b.date.localeCompare(a.date) || (b.createdAt || 0) - (a.createdAt || 0))
+    .map((t) => storesById[t.storeId]?.name).filter(Boolean);
+  const storeChips = [...new Map([...storeHints, ...recentStores].filter(Boolean).map((n) => [lc(n), n])).values()].slice(0, 6);
   const body = `
     <div class="group-box form grid2">
-      <label>Store<input name="store" list="dl-stores" placeholder="e.g. King Soopers" value="${esc(defStore)}" autocomplete="off"></label>
+      <label>Store<input name="store" list="dl-stores" placeholder="${noLastStore ? 'Where did you buy it?' : 'e.g. King Soopers'}" value="${esc(defStore)}" autocomplete="off"></label>
       <label>Date<input name="date" type="date" value="${esc(trip?.date || today())}"></label>
     </div>
+    ${storeChips.length ? `<div class="chips scroll store-chips" aria-label="Pick a store">${storeChips.map((n) => `<button type="button" class="chip ${lc(n) === lc(defStore) ? 'on' : ''}" data-pick-store="${esc(n)}">${esc(n)}</button>`).join('')}</div>` : ''}
     <p class="sub hint-line">Prices default to what you paid last time. Tap ⋯ for size, brand or barcode.</p>
     <div class="group-box" id="lines">${lines.map(lineRow).join('')}</div>
     <div class="add-actions">
@@ -1363,6 +1407,10 @@ function openPurchase({ trip, prefill = [], storeName, onSaved } = {}) {
     </div>`;
   openSheet(trip ? 'Edit trip' : 'Log a trip', body, (d) => {
     const linesEl = $('#lines', d);
+    const storeEl = $('[name=store]', d);
+    const markStoreChip = () => $$('[data-pick-store]', d).forEach((c) => c.classList.toggle('on', lc(c.dataset.pickStore) === lc(storeEl.value)));
+    $$('[data-pick-store]', d).forEach((c) => (c.onclick = () => { storeEl.value = c.dataset.pickStore; markStoreChip(); haptic(); }));
+    storeEl.addEventListener('input', markStoreChip);
     const priceOf = (el) => {
       const r = readLine(el);
       const ph = el.querySelector('[name=price]').placeholder;
@@ -1876,6 +1924,12 @@ function wire() {
 async function runMigrations() {
   const data = await loadAll();
   const ops = migrateAll(data);
+  // v0.9.4: wishes that have a price from the store's site but no target get the site price as their target.
+  for (const w of data.wants || []) {
+    if (w.targetPrice == null && w.sitePrice != null && Number.isFinite(Number(w.sitePrice)) && !w.targetFromSite) {
+      ops.push({ store: 'wants', put: { ...w, targetPrice: Number(w.sitePrice), targetFromSite: true } });
+    }
+  }
   if (ops.length) await write(ops);
 }
 

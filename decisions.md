@@ -28,6 +28,8 @@ Running log from grill sessions. One row per question answered. Big or hard-to-r
 | 19 | 2026-11-14 | How should the wishlist be ordered? | Default to My order (drag to arrange) with standard sorts and a group-by choice | User wants to rank wishes in the order they want them, plus price/date/brand sorts | |
 | 20 | 2026-11-15 | How should adding a wish get easier? | Paste a product link and the form fills itself (no setup); a free Cloudflare Worker for any store is a possible next step | Shopify gives everything for free; other stores need a server to read product data, so start without one | |
 | 21 | 2026-11-15 | Remove the 5/day lookup limit? | Run our own lookup on a free Cloudflare Worker, deployed from the repo via GitHub Actions with repo secrets | Free, no daily cap in practice, reads structured product data most stores publish; secrets stay in GitHub, not in chat | |
+| 22 | 2026-11-23 | Which store when buying a wish? | From the wish's link (learned per site), else blank with one-tap chips; never the last store used | Brand ≠ store (Vuori at REI), and the last store was almost always wrong | |
+| 23 | 2026-11-23 | Target price when left blank? | Start it at the store's price from the link lookup; never overwrite a typed target | User request; gives every linked wish a baseline to compare against | |
 
 ## Superseded
 Decisions that were later changed. Keep them, so agents don't re-propose them.
