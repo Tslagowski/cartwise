@@ -30,6 +30,7 @@ Running log from grill sessions. One row per question answered. Big or hard-to-r
 | 21 | 2026-11-15 | Remove the 5/day lookup limit? | Run our own lookup on a free Cloudflare Worker, deployed from the repo via GitHub Actions with repo secrets | Free, no daily cap in practice, reads structured product data most stores publish; secrets stay in GitHub, not in chat | |
 | 22 | 2026-11-23 | Which store when buying a wish? | From the wish's link (learned per site), else blank with one-tap chips; never the last store used | Brand ≠ store (Vuori at REI), and the last store was almost always wrong | |
 | 23 | 2026-11-23 | Target price when left blank? | Start it at the store's price from the link lookup; never overwrite a typed target | User request; gives every linked wish a baseline to compare against | |
+| 24 | 2026-12-05 | Clothing is too big (39 of 59). How to split? | Tops, Bottoms, Outerwear, Shoes, Basics, placed by item name; a reviewable one-time Tidy for existing items | Matches how the list actually breaks down; review step avoids silent mistakes | |
 
 ## Superseded
 Decisions that were later changed. Keep them, so agents don't re-propose them.

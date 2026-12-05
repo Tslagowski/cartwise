@@ -28,7 +28,25 @@ export function aisleFor(name) {
   return 'Other';
 }
 
-export const WANT_CATEGORIES = ['Clothing', 'Kitchen', 'Home', 'Tech', 'Other'];
+export const WANT_CATEGORIES = ['Tops', 'Bottoms', 'Outerwear', 'Shoes', 'Basics', 'Clothing', 'Kitchen', 'Home', 'Tech', 'Other'];
+export const CLOTHING_CATEGORIES = ['Tops', 'Bottoms', 'Outerwear', 'Shoes', 'Basics', 'Clothing'];
+
+// Finer clothing categories from the item name. First match wins, so "Sweater Fleece Full-Zip
+// Jacket" is outerwear and "Better Sweater 1/4 Zip" is a top.
+const CLOTHING_RULES = [
+  ['Shoes', ['boot', 'shoe', 'sneaker', 'slip-on', 'slip on', 'loafer', 'sandal', 'high top', 'hi top', 'stormking', 'oxford', 'chukka', 'slipper', 'clog', 'mule']],
+  ['Basics', ['boxer', 'brief', 'sock', 'undershirt', 'underwear', 'trunk', 'bralette', 'thermal']],
+  ['Outerwear', ['jacket', 'jkt', 'coat', 'puffer', 'parka', 'vest', 'anorak', 'shell', 'full-zip', 'full zip', ' fz', 'bomber', 'racer', 'windbreaker', 'overshirt', 'shacket', 'blazer', 'peacoat']],
+  ['Bottoms', ['pant', 'jean', 'chino', 'jogger', 'short', 'trouser', 'sweatpant', 'selvedge', 'legging', 'slack', 'cargo']],
+  ['Tops', ['shirt', 'tee', 't-shirt', 'crew', 'sweater', 'hoodie', 'pullover', 'flannel', '1/4 zip', '1/2 zip', 'quarter zip', 'half zip', 'henley', 'polo', 'linen', 'cardigan', 'sweatshirt', 'tank', 'jersey', 'knit']],
+];
+
+/** Tops / Bottoms / Outerwear / Shoes / Basics for a clothing item, or '' if the name doesn't say. */
+export function clothingCategory(name) {
+  const n = ' ' + String(name || '').toLowerCase() + ' ';
+  for (const [cat, words] of CLOTHING_RULES) if (words.some((w) => n.includes(w))) return cat;
+  return '';
+}
 
 // Section headings that are really categories, not brands.
 const GROUP_CATEGORY = {
@@ -67,5 +85,26 @@ export function classifyWant(heading, itemName) {
     const n = ' ' + String(itemName || '').toLowerCase() + ' ';
     for (const [cat, words] of NAME_CATEGORY) if (words.some((w) => n.includes(w))) { category = cat; break; }
   }
-  return { brand, category: category || 'Other', note };
+  category = category || 'Other';
+  // Clothing gets a finer category when the name says what it is.
+  if (category === 'Clothing') category = clothingCategory(itemName) || 'Clothing';
+  return { brand, category, note };
+}
+
+/**
+ * Suggested category moves for existing wishes: anything in Clothing (or a broad category you
+ * named yourself, like "Clothes") that the item name places more precisely.
+ * Returns [{ id, name, from, to }].
+ */
+export function suggestCategoryMoves(wants) {
+  const broad = new Set(['clothing', 'clothes', 'apparel']);
+  const out = [];
+  for (const w of wants) {
+    const from = w.category || 'Other';
+    const isClothing = broad.has(from.toLowerCase()) || (from === 'Other' && classifyWant(w.brand || '', w.name).category !== 'Other' && CLOTHING_CATEGORIES.includes(classifyWant(w.brand || '', w.name).category));
+    if (!isClothing) continue;
+    const to = clothingCategory(w.name);
+    if (to && to !== from) out.push({ id: w.id, name: w.name, from, to });
+  }
+  return out;
 }

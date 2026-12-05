@@ -4,7 +4,7 @@ import { priceHistory, productStats, rate, lastRating, trendValues } from './lib
 import { makeExport, parseImport } from './lib/backup.js';
 import { parseChecklist } from './lib/notes.js';
 import { sparkPath, sparkEnd } from './lib/spark.js';
-import { AISLES, WANT_CATEGORIES, aisleFor, classifyWant } from './lib/categorize.js';
+import { AISLES, WANT_CATEGORIES, aisleFor, classifyWant, suggestCategoryMoves } from './lib/categorize.js';
 import { migrateAll, SCHEMA, splitItemName } from './lib/migrate.js';
 import { scanBarcode } from './scanner.js';
 import { runningLow, addBoughtDate } from './lib/restock.js';
@@ -316,7 +316,8 @@ const swipeRow = (inner, actions, attrs = '') =>
 // Wishlist categories = the defaults plus any you've created (kept on the items that use them).
 function wantCategories() {
   const custom = [...new Set(S.wants.map((w) => w.category).filter((c) => c && !WANT_CATEGORIES.includes(c)))].sort();
-  return [...WANT_CATEGORIES.filter((c) => c !== 'Other'), ...custom, 'Other'];
+  const used = new Set(S.wants.map((w) => w.category));
+  return [...WANT_CATEGORIES.filter((c) => c !== 'Other' && (c !== 'Clothing' || used.has('Clothing'))), ...custom, 'Other'];
 }
 // Grocery aisles = the defaults plus any you've created (kept on the items that use them).
 function groceryAisles() {
@@ -673,7 +674,47 @@ function renderWishlist() {
       ${['All', ...cats].map((c) => `<button class="chip ${ui.wantFilter === c ? 'on' : ''}" data-want-filter="${esc(c)}">${esc(c)} <span class="n">${c === 'All' ? open.length : counts[c]}</span></button>`).join('')}
       ${bought.length ? `<button class="chip ${ui.wantFilter === 'Bought' ? 'on' : ''}" data-want-filter="Bought">Bought <span class="n">${bought.length}</span></button>` : ''}
     </div>` : ''}
+    ${tidyBanner()}
     ${listHtml}`;
+}
+
+function tidyBanner() {
+  if (store('tidyDismissed')) return '';
+  const moves = suggestCategoryMoves(S.wants.filter((w) => w.status !== 'bought'));
+  if (moves.length < 3) return '';
+  const n = S.wants.filter((w) => w.status !== 'bought' && (w.category || '').toLowerCase() === 'clothing').length;
+  return `<div class="tidy-banner"><div class="grow"><b>Split Clothing?</b><div class="sub">${n ? `${n} items in Clothing. ` : ''}${moves.length} could move to Tops, Bottoms, Outerwear, Shoes or Basics.</div></div>
+    <button class="btn primary sm" data-tidy>Review</button><button class="icon-btn sm" data-tidy-dismiss aria-label="Dismiss">✕</button></div>`;
+}
+
+// Review and apply suggested category moves (each can be unchecked).
+function openTidy() {
+  const moves = suggestCategoryMoves(S.wants.filter((w) => w.status !== 'bought'));
+  if (!moves.length) return toast('Your categories already look tidy');
+  const groups = groupBy(moves, (m) => m.to);
+  const order = ['Tops', 'Bottoms', 'Outerwear', 'Shoes', 'Basics'];
+  groups.sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0]));
+  const body = `
+    <p class="sub">Based on each item’s name. Uncheck anything that’s wrong; items that don’t fit stay where they are. You can change any item later.</p>
+    ${groups.map(([to, ms]) => `<h3>${esc(to)} · ${ms.length}</h3><div class="group-box radio-list">${ms
+      .map((m) => `<label class="radio-row"><input type="checkbox" name="move" value="${m.id}" data-to="${esc(m.to)}" checked><span class="grow">${esc(m.name)}</span><span class="sub">from ${esc(m.from)}</span></label>`).join('')}</div>`).join('')}
+    <div class="sheet-footer"><div class="actions"><button type="button" class="btn primary" data-apply>Move ${moves.length} items</button></div></div>`;
+  openSheet('Tidy categories', body, (d) => {
+    const btn = $('[data-apply]', d);
+    const count = () => $$('[name=move]:checked', d).length;
+    d.addEventListener('change', () => { const n = count(); btn.textContent = n ? `Move ${n} item${n === 1 ? '' : 's'}` : 'Nothing selected'; btn.disabled = !n; });
+    btn.onclick = async () => {
+      const picked = $$('[name=move]:checked', d).map((c) => ({ id: c.value, to: c.dataset.to }));
+      const before = picked.map(({ id }) => S.wants.find((w) => w.id === id));
+      await write(picked.map(({ id, to }) => ({ store: 'wants', put: { ...S.wants.find((w) => w.id === id), category: to } })));
+      store('tidyDismissed', '1');
+      d.close();
+      ui.wantFilter = 'All';
+      await reload();
+      haptic();
+      toast(`Moved ${picked.length} items`, { label: 'Undo', run: async () => { await write(before.map((w) => ({ store: 'wants', put: w }))); reload(); } });
+    };
+  }, { full: true });
 }
 
 // ---------- photo viewer ----------
@@ -1087,8 +1128,11 @@ function openSortMenu() {
     <div class="group-box radio-list">${SORTS.map((x) => `<label class="radio-row"><input type="radio" name="sort" value="${x.id}" ${x.id === sort ? 'checked' : ''}><span>${esc(x.label)}</span>${x.id === 'custom' ? '<span class="sub">drag ≡ to arrange</span>' : ''}</label>`).join('')}</div>
     <h3>Group by</h3>
     <div class="seg-toggle full" role="radiogroup">${GROUPS.map((x) => `<label><input type="radio" name="group" value="${x.id}" ${x.id === group ? 'checked' : ''}><span>${esc(x.label)}</span></label>`).join('')}</div>
-    <p class="sub">Price uses your target price, then the price on the store’s site, then what you paid. Items without a price go last.</p>`;
+    <p class="sub">Price uses your target price, then the price on the store’s site, then what you paid. Items without a price go last.</p>
+    <h3>Categories</h3>
+    <button type="button" class="btn" data-open-tidy>Tidy categories…</button>`;
   openSheet('Sort wishlist', body, (d) => {
+    $('[data-open-tidy]', d).onclick = () => openTidy();
     d.addEventListener('change', (e) => {
       if (e.target.name === 'sort') store('wantSort', e.target.value);
       if (e.target.name === 'group') store('wantGroup', e.target.value);
@@ -1902,6 +1946,8 @@ function wire() {
     if (t('[data-finish]')) return openFinish();
     if (t('[data-drag]')) return;
     if (t('[data-sort-menu]')) return openSortMenu();
+    if (t('[data-tidy]')) return openTidy();
+    if (t('[data-tidy-dismiss]')) { store('tidyDismissed', '1'); return render(); }
     if (t('[data-want-filter]')) return (ui.wantFilter = t('[data-want-filter]').dataset.wantFilter), render();
     if (t('[data-view-img]')) {
       const w = S.wants.find((x) => x.id === t('[data-view-img]').dataset.viewImg);

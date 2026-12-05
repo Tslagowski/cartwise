@@ -527,3 +527,8 @@ li.flash .swipe-content, .chip.flash { animation: flash 1.6s ease-out; }
 
 /* v0.9.4: one-tap store choices on the trip form */
 .store-chips { margin-top: -4px; }
+
+/* v0.10.0: tidy categories */
+.tidy-banner { display: flex; align-items: center; gap: 10px; margin: 8px 0 2px; padding: 10px 6px 10px 14px; border-radius: var(--radius); background: var(--card); box-shadow: inset 3px 0 0 var(--accent); }
+.tidy-banner .btn.sm { min-height: 32px; padding: 0 12px; font-size: 13px; }
+.radio-row .grow { min-width: 0; }
