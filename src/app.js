@@ -324,17 +324,41 @@ function groceryAisles() {
   const custom = [...new Set(S.groceries.map((g) => g.aisle).filter((a) => a && !AISLES.includes(a)))].sort();
   return [...AISLES.filter((a) => a !== 'Other'), ...custom, 'Other'];
 }
-// Grocery stores = stores you've added or shopped at, plus any set on items.
+// Grocery stores only — not every store you've logged a wishlist purchase at. A store counts when:
+// you added it on the Groceries tab (kind 'grocery'), it's the usual store on a grocery item,
+// you've logged a trip there with a grocery item in it, or it has no trips at all (older stores
+// added from the Groceries tab before stores had a kind).
 function storeNames() {
-  return [...new Set([...S.stores.map((s) => s.name), ...S.groceries.map((g) => g.store)].filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  const groceryNames = new Set(S.groceries.map((g) => lc(g.name)));
+  const prods = byId(S.products), trips = byId(S.trips);
+  const hasTrip = new Set(), hasGrocery = new Set();
+  for (const l of S.lines) {
+    const t = trips[l.tripId];
+    if (!t) continue;
+    hasTrip.add(t.storeId);
+    if (groceryNames.has(lc(prods[l.productId]?.name))) hasGrocery.add(t.storeId);
+  }
+  const fromStores = S.stores
+    .filter((st) => st.kind === 'grocery' || hasGrocery.has(st.id) || (!st.kind && !hasTrip.has(st.id)))
+    .map((st) => st.name);
+  return [...new Map([...fromStores, ...S.groceries.map((g) => g.store)].filter(Boolean).map((n) => [lc(n), n])).values()]
+    .sort((a, b) => a.localeCompare(b));
 }
-async function addStore(name) {
+async function addStore(name, kind = 'grocery') {
   name = name.trim();
   if (!name) return null;
   const existing = S.stores.find((s) => lc(s.name) === lc(name));
-  if (existing) return existing.name;
-  await write([{ store: 'stores', put: { id: newId(), name } }]);
-  S.stores.push({ name });
+  if (existing) {
+    // Adding it from the Groceries tab marks it as a grocery store, even if it started as a wishlist store.
+    if (kind === 'grocery' && existing.kind !== 'grocery') {
+      await write([{ store: 'stores', put: { ...existing, kind: 'grocery' } }]);
+      existing.kind = 'grocery';
+    }
+    return existing.name;
+  }
+  const st = { id: newId(), name, kind };
+  await write([{ store: 'stores', put: st }]);
+  S.stores.push(st);
   return name;
 }
 // A "+ New" chip that turns into a text box. onAdd(name) runs on Enter.
@@ -591,6 +615,9 @@ function openFinish() {
       const stores = [...new Set(cart.map((g) => g.store).filter(Boolean))];
       openPurchase({
         storeName: ui.storeFilter || (stores.length === 1 ? stores[0] : undefined),
+        storeKind: 'grocery',
+        storeHints: storeNames(),
+        onlyHints: true,
         prefill: cart.map((g) => {
           const ps = productsNamed(g.name);
           const p = (g.brand && ps.find((x) => lc(x.brand) === lc(g.brand))) || ps[0];
@@ -1235,6 +1262,7 @@ function wishStoreOptions(w) {
   return {
     storeName: guess,
     noLastStore: true,
+    storeKind: 'shop',
     storeHints: [guess, w.brand],
     rememberStore: async (storeName) => {
       if (!host || !storeName) return;
@@ -1415,7 +1443,7 @@ function wireLine(el) {
   updateLineMeta(el);
 }
 
-function openPurchase({ trip, prefill = [], storeName, noLastStore = false, storeHints = [], onSaved } = {}) {
+function openPurchase({ trip, prefill = [], storeName, noLastStore = false, storeHints = [], storeKind = '', onlyHints = false, onSaved } = {}) {
   const storesById = byId(S.stores), productsById = byId(S.products);
   let lines = prefill;
   if (trip) {
@@ -1429,7 +1457,7 @@ function openPurchase({ trip, prefill = [], storeName, noLastStore = false, stor
   // One-tap store choices: hints for this purchase, then your most recent stores.
   const recentStores = [...S.trips].sort((a, b) => b.date.localeCompare(a.date) || (b.createdAt || 0) - (a.createdAt || 0))
     .map((t) => storesById[t.storeId]?.name).filter(Boolean);
-  const storeChips = [...new Map([...storeHints, ...recentStores].filter(Boolean).map((n) => [lc(n), n])).values()].slice(0, 6);
+  const storeChips = [...new Map([...storeHints, ...(onlyHints ? [] : recentStores)].filter(Boolean).map((n) => [lc(n), n])).values()].slice(0, 6);
   const body = `
     <div class="group-box form grid2">
       <label>Store<input name="store" list="dl-stores" placeholder="${noLastStore ? 'Where did you buy it?' : 'e.g. King Soopers'}" value="${esc(defStore)}" autocomplete="off"></label>
@@ -1511,7 +1539,7 @@ function openPurchase({ trip, prefill = [], storeName, noLastStore = false, stor
       const ops = [];
       let st = S.stores.find((s) => lc(s.name) === lc(storeName));
       if (!st) {
-        st = { id: newId(), name: storeName };
+        st = { id: newId(), name: storeName, ...(storeKind ? { kind: storeKind } : {}) };
         S.stores.push(st);
         ops.push({ store: 'stores', put: st });
       }
