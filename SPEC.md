@@ -61,7 +61,7 @@ Just me, on an iPhone 14 Pro Max, in Safari or from the home screen.
 ## 5. Technical approach
 - **Stack:** HTML + CSS + vanilla JS (ES modules), no framework, no build step. Hosted on GitHub Pages via a GitHub Actions deploy.
 - **Storage:** IndexedDB through a small wrapper. Stores:
-  - `stores` {id, name, kind?: grocery|shop}
+  - `stores` {id, name, kind?: grocery|shop, onGroceries?: boolean}
   - `products` {id, name, brand, category, defaultSize, defaultUnit, barcode}
   - `trips` {id, storeId, date, note, createdAt}
   - `lines` {id, tripId, productId, price, qty, size, unit, onSale}
@@ -118,6 +118,7 @@ Organized like dedicated list apps (AnyList, Reminders, Bring!), not like the No
 - **v0.9.4 — store and target price for wishes:** "Bought it" / "Log price" on a wish no longer defaults to the last store used. The store comes from the wish's link: what you called that site before (`settings.hostStores`, learned when you save the trip), else the store's own name (`wants.site`, from Shopify `/meta.json`, the lookup service or Microlink), else a tidy hostname; no link → blank. The trip form shows one-tap store chips (the guess, the brand, recent stores). Filling from a link also sets the target price to the site's price when the target is empty (create or Refresh; never overwrites), and existing wishes with a site price but no target get it once (`targetFromSite`).
 - **v0.10.0 — finer clothing categories:** default wish categories are Tops, Bottoms, Outerwear, Shoes, Basics, Kitchen, Home, Tech, Other (Clothing stays only while something uses it). New clothing wishes are placed by item name (`clothingCategory` in `src/lib/categorize.js`, first match wins: Shoes → Basics → Outerwear → Bottoms → Tops). "Tidy categories" (banner on the Wishlist when 3+ moves are possible, and in the Sort sheet) previews suggested moves for items in Clothing, each uncheckable, and applies them with Undo.
 - **v0.10.1 — grocery stores only on Groceries:** stores get a `kind` ('grocery' when added on the Groceries tab or created by a grocery run, 'shop' when created by a wishlist purchase). The Groceries store chips, the item sheet's usual-store chips and the Finish-shopping trip form only offer grocery stores: kind 'grocery', a grocery item's usual store, a store with a logged trip containing a grocery item, or an older store with no trips and no kind. Wishlist-only stores (e.g. SUITSUPPLY, Samsung) no longer appear there; a store used for both (Costco) appears in both.
+- **v0.10.2 — manage stores:** Settings → Stores (and an Edit chip after the Groceries store chips) lists every store with trip count, a Groceries on/off switch (`stores.onGroceries`, which overrides the app's guess either way; turning off also clears it as a usual store on grocery items) and Delete for stores with no trips (with Undo). Adding a store via + Store on Groceries turns it back on.
 - **Migration:** on load, old records are upgraded (`groceries.status` need|cart|stocked + `aisle`; `wants.brand` + `category` from the old heading, with heading notes like "(wait for $40 deals)" moved into notes).
 
 ## 7. Acceptance criteria

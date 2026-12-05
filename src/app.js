@@ -339,20 +339,74 @@ function storeNames() {
     if (groceryNames.has(lc(prods[l.productId]?.name))) hasGrocery.add(t.storeId);
   }
   const fromStores = S.stores
-    .filter((st) => st.kind === 'grocery' || hasGrocery.has(st.id) || (!st.kind && !hasTrip.has(st.id)))
+    .filter((st) => st.onGroceries ?? (st.kind === 'grocery' || hasGrocery.has(st.id) || (!st.kind && !hasTrip.has(st.id))))
     .map((st) => st.name);
-  return [...new Map([...fromStores, ...S.groceries.map((g) => g.store)].filter(Boolean).map((n) => [lc(n), n])).values()]
+  const hidden = new Set(S.stores.filter((st) => st.onGroceries === false).map((st) => lc(st.name)));
+  const itemStores = S.groceries.map((g) => g.store).filter((n) => n && !hidden.has(lc(n)));
+  return [...new Map([...fromStores, ...itemStores].filter(Boolean).map((n) => [lc(n), n])).values()]
     .sort((a, b) => a.localeCompare(b));
 }
+// Every store, with a Groceries on/off switch (your choice beats the app's guess) and Delete
+// for stores you've never logged a trip at.
+function openStores() {
+  const tripCount = {};
+  for (const t of S.trips) tripCount[t.storeId] = (tripCount[t.storeId] || 0) + 1;
+  // Usual stores typed on grocery items that aren't saved as stores yet.
+  const extra = [...new Set(S.groceries.map((g) => g.store).filter((n) => n && !S.stores.some((st) => lc(st.name) === lc(n))))]
+    .map((name) => ({ id: '', name }));
+  const onGroc = new Set(storeNames().map(lc));
+  const all = [...S.stores, ...extra].sort((a, b) => a.name.localeCompare(b.name));
+  const body = `
+    <p class="sub">Turn off stores you don’t buy groceries at; they’ll still be offered for wishlist purchases. Stores you’ve never logged a trip at can be deleted.</p>
+    <div class="group-box radio-list">${all.map((st) => {
+      const n = tripCount[st.id] || 0;
+      return `<div class="radio-row store-row" data-store-row="${esc(st.name)}">
+        <div class="grow"><div>${esc(st.name)}</div><div class="sub">${n ? `${n} trip${n === 1 ? '' : 's'}` : 'no trips'}</div></div>
+        <label class="switch-label"><span class="sub">Groceries</span><input type="checkbox" class="switch" data-groc-toggle="${esc(st.name)}" ${onGroc.has(lc(st.name)) ? 'checked' : ''}></label>
+        ${n ? '' : `<button type="button" class="icon-btn sm danger-text" data-del-store="${esc(st.name)}" aria-label="Delete ${esc(st.name)}">✕</button>`}
+      </div>`;
+    }).join('')}</div>`;
+  openSheet('Stores', body, (d) => {
+    const clearUsual = (name) => S.groceries.filter((g) => lc(g.store) === lc(name)).map((g) => ({ store: 'groceries', put: { ...g, store: '' } }));
+    d.addEventListener('change', async (e) => {
+      const name = e.target.dataset.grocToggle;
+      if (!name) return;
+      const on = e.target.checked;
+      let st = S.stores.find((x) => lc(x.name) === lc(name));
+      const ops = [];
+      if (!st) { st = { id: newId(), name }; S.stores.push(st); }
+      Object.assign(st, { onGroceries: on, ...(on ? { kind: 'grocery' } : {}) });
+      ops.push({ store: 'stores', put: { ...st } });
+      if (!on) { ops.push(...clearUsual(name)); if (lc(ui.storeFilter) === lc(name)) ui.storeFilter = ''; }
+      await write(ops);
+      haptic();
+      await reload();
+      toast(on ? `${name} shows on Groceries` : `${name} hidden from Groceries`);
+    });
+    d.addEventListener('click', async (e) => {
+      const del = e.target.closest('[data-del-store]');
+      if (!del) return;
+      const name = del.dataset.delStore;
+      const st = S.stores.find((x) => lc(x.name) === lc(name));
+      const usual = clearUsual(name);
+      await write([...(st ? [{ store: 'stores', del: st.id }] : []), ...usual]);
+      if (lc(ui.storeFilter) === lc(name)) ui.storeFilter = '';
+      d.querySelector(`[data-store-row="${CSS.escape(name)}"]`)?.remove();
+      await reload();
+      toast(`Deleted ${name}`, { label: 'Undo', run: async () => { await write([...(st ? [{ store: 'stores', put: st }] : []), ...usual.map((o) => ({ store: 'groceries', put: S.groceries.find((g) => g.id === o.put.id) ? { ...o.put, store: name } : o.put }))]); reload(); } });
+    });
+  });
+}
+
 async function addStore(name, kind = 'grocery') {
   name = name.trim();
   if (!name) return null;
   const existing = S.stores.find((s) => lc(s.name) === lc(name));
   if (existing) {
     // Adding it from the Groceries tab marks it as a grocery store, even if it started as a wishlist store.
-    if (kind === 'grocery' && existing.kind !== 'grocery') {
-      await write([{ store: 'stores', put: { ...existing, kind: 'grocery' } }]);
-      existing.kind = 'grocery';
+    if (kind === 'grocery' && (existing.kind !== 'grocery' || existing.onGroceries === false)) {
+      await write([{ store: 'stores', put: { ...existing, kind: 'grocery', onGroceries: true } }]);
+      Object.assign(existing, { kind: 'grocery', onGroceries: true });
     }
     return existing.name;
   }
@@ -452,7 +506,7 @@ function renderGroceries() {
   return `
     ${S.groceries.length ? `<div class="chips scroll" role="tablist">${['', ...stores]
       .map((s) => `<button class="chip ${ui.storeFilter === s ? 'on' : ''}" data-store-filter="${esc(s)}">${esc(s || 'All stores')}</button>`)
-      .join('')}${newChip('Store', 'store-filter')}</div>` : ''}
+      .join('')}${newChip('Store', 'store-filter')}<button class="chip add-chip" data-manage-stores>Edit</button></div>` : ''}
     <form class="quick-add" data-quick-add autocomplete="off">
       <input name="q" placeholder="Add an item" enterkeyhint="done" aria-label="Add an item">
       <div class="suggest" hidden></div>
@@ -1706,6 +1760,8 @@ async function openSettings() {
       <p class="sub">${lookupBase() ? `Connected to <b>${esc(lookupBase().replace(/^https?:\/\//, ''))}</b>: links fill in from most stores with no daily limit.` : 'Not connected yet: non-Shopify links use the free preview service (5 a day).'}</p>
       <label>Lookup service address<input name="lookupUrl" type="url" value="${esc(getSetting('lookupUrl', ''))}" placeholder="${esc(DEFAULT_LOOKUP || 'https://cartwise-lookup.<you>.workers.dev')}" autocomplete="off"></label>
     </div>
+    <h3>Stores</h3>
+    <div class="group-box form"><p class="sub">Choose which stores show on the Groceries tab, or delete ones you don’t use.</p><button type="button" class="btn" data-open-stores>Manage stores</button></div>
     <h3>My sizes</h3>
     <div class="group-box form" data-sizes-box>${sizesListHtml()}
       <div class="grid2"><input name="sizeBrand" list="dl-brands" placeholder="Brand" autocomplete="off"><input name="sizeValue" placeholder="Size, e.g. L or 33x34"></div>
@@ -1726,6 +1782,7 @@ async function openSettings() {
     <p class="sub version">Cartwise v${window.CARTWISE_VERSION || ''} · ${S.trips.length} trips · ${S.products.length} items priced</p>`;
   openSheet('Settings', body, (d) => {
     $('[data-export]', d).onclick = exportData;
+    $('[data-open-stores]', d).onclick = () => openStores();
     $('[name=lookupUrl]', d).addEventListener('change', async (e) => {
       const v = e.target.value.trim();
       if (v && !/^https:\/\//.test(v)) return toast('Use the full https:// address');
@@ -1970,6 +2027,7 @@ function wire() {
         await reload();
         toast(`Showing ${ui.storeFilter}`);
       });
+    if (t('[data-manage-stores]')) return openStores();
     if (t('[data-store-filter]')) return (ui.storeFilter = t('[data-store-filter]').dataset.storeFilter), render();
     if (t('[data-finish]')) return openFinish();
     if (t('[data-drag]')) return;
