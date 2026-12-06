@@ -2101,3 +2101,4 @@ async function start() {
 start();
 
 // Disposable Runner activation probe; no runtime behavior change.
+// Retry after enabling the narrowly scoped Actions event policy.
