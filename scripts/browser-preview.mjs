@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { cp, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { cp, mkdir, readFile, rm, stat, lstat, writeFile } from 'node:fs/promises';
 import { dirname, extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -13,11 +13,44 @@ if (mode === 'build') {
   assert(process.env.RUNNER_BROWSER_FIXTURES === '1', 'Fixture builds require RUNNER_BROWSER_FIXTURES=1.');
   await rm(output, { recursive: true, force: true });
   await mkdir(output, { recursive: true });
-  const allowed = /\.(?:html|css|js|mjs|json|png|svg|webmanifest)$/i;
-  for (const path of ['index.html', 'styles.css', 'src', 'icons', 'vendor', 'experimental/wardrobe']) {
-    await cp(resolve(root, path), resolve(output, path), { recursive: true,
-      filter: async (source) => (await stat(source)).isDirectory() || allowed.test(source),
-    });
+  // Deliberately enumerate runtime assets: local exports and photos must never
+  // enter the artifact, even when this builder runs in a personal checkout.
+  const assets = [
+    'experimental/wardrobe/app.js',
+    'experimental/wardrobe/index.html',
+    'experimental/wardrobe/manifest.webmanifest',
+    'experimental/wardrobe/model.js',
+    'experimental/wardrobe/photo.js',
+    'experimental/wardrobe/storage.js',
+    'experimental/wardrobe/style.css',
+    'experimental/wardrobe/sw.js',
+    'icons/apple-touch-icon.png',
+    'icons/icon-192.png',
+    'icons/icon-512.png',
+    'icons/icon.svg',
+    'index.html',
+    'src/app.js',
+    'src/db.js',
+    'src/lib/backup.js',
+    'src/lib/categorize.js',
+    'src/lib/linkfill.js',
+    'src/lib/migrate.js',
+    'src/lib/notes.js',
+    'src/lib/restock.js',
+    'src/lib/sizes.js',
+    'src/lib/spark.js',
+    'src/lib/stats.js',
+    'src/lib/units.js',
+    'src/lib/wantsort.js',
+    'src/scanner.js',
+    'styles.css',
+    'vendor/zxing.min.js',
+  ];
+  for (const path of assets) {
+    const source = resolve(root, path);
+    assert((await lstat(source)).isFile(), `Preview asset must be a regular file: ${path}`);
+    await mkdir(dirname(resolve(output, path)), { recursive: true });
+    await cp(source, resolve(output, path));
   }
   const namespace = 'cartwise-fixture-' + prefix.replaceAll('/', '-');
   const databases = { cartwise: namespace, wardrobe: namespace + '-wardrobe' };
