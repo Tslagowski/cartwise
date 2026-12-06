@@ -1,5 +1,5 @@
 // Bump VERSION on every deploy so phones pick up the new files.
-const VERSION = 'cartwise-v0.10.2';
+const VERSION = 'cartwise-v0.10.3';
 const EXPERIMENTAL_PATH = new URL('./experimental/', self.registration.scope).pathname;
 const SHELL = [
   './',
@@ -46,6 +46,10 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   const url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== location.origin || url.pathname.startsWith(EXPERIMENTAL_PATH)) return;
+  if (url.pathname === new URL('./version.json', self.registration.scope).pathname) {
+    e.respondWith(fetch(req, { cache: 'no-store' }));
+    return;
+  }
   e.respondWith(
     fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' })
       .then((res) => {
