@@ -121,3 +121,9 @@ Expected result — the preview opens and Closet/Outfits are usable with experim
 ## Completion and future work
 
 C4's recorded automated result plus the owner's phone result complete this onboarding trial. The owner then decides whether the workflow is smooth enough for further Tasks. Full production browser baselines, serialized Pages recovery, automatic rollback, general no-CI merging, and later Wardrobe features require their subsequent milestones.
+
+## Local fixture verification
+
+C1 implementation supplies a dependency-free fixture build and server. Use `RUNNER_BROWSER_FIXTURES=1 RUNNER_PREVIEW_BASE=/previews/local/ node scripts/browser-preview.mjs build`, then run `RUNNER_PREVIEW_BASE=/previews/local/ node scripts/browser-preview.mjs serve`. Open `http://127.0.0.1:4173/previews/local/`. Its synthetic Cartwise and Wardrobe databases are namespaced to that preview path. Production source files and databases are used only by the ordinary build.
+
+The trusted Runner harness executes `runner.browser.fixture.cjs` using its pinned Playwright runtime. The four flows cover navigation, wish save/edit/reload, store visibility with preserved trip references, and photo/outfit save/reload. Five screenshot cases cover groceries, the wish editor, stores, closet, and the outfit board. All 63 existing npm tests pass locally. WebKit flows and Chromium phone captures passed locally at a nested preview path. Docker and live workflow evidence remain pending until recorded below.

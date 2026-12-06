@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "uiPaths": ["index.html", "styles.css", "src/**", "experimental/wardrobe/**"],
+  "nonUiPaths": ["docs/**", "test/**", "worker/test/**"],
+  "commands": {
+    "install": ["node", "--version"],
+    "build": ["node", "scripts/browser-preview.mjs", "build"],
+    "preview": ["node", "scripts/browser-preview.mjs", "serve"],
+    "check": ["npm", "test"]
+  },
+  "cases": [
+    { "id": "groceries", "path": "/", "fixture": "sample" },
+    { "id": "wishlist", "path": "/", "fixture": "sample" },
+    { "id": "stores", "path": "/", "fixture": "sample" },
+    { "id": "closet", "path": "/experimental/wardrobe/", "fixture": "sample" },
+    { "id": "outfit", "path": "/experimental/wardrobe/", "fixture": "sample" }
+  ],
+  "corePhoneFlows": ["navigation", "wish-edit", "store-visibility", "wardrobe-save"],
+  "preview": {
+    "mode": "tailnet",
+    "origin": "https://media.tail4838d7.ts.net:8443",
+    "directory": "dist",
+    "isolatedData": true,
+    "liveIntegrations": false
+  }
+}
