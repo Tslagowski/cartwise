@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "sourceSha": "c1848b9f1e0b74abc320d5a31b3b54421cf02981",
+  "files": {
+    "scripts/browser-build.mjs": "7bf23029b3ac6be10a7a950482e0125fc07058aa95f4cd726a7d6c69e9653e57",
+    "docker/browser-review.Dockerfile": "4dc4f6591a9097ffa2508fb9d898c712e6e90e86e31f3a71c2b49758f0685551",
+    "docker/browser-ci.cjs": "38ac9ac0986be704989565014fdd34c653eb0a424c841dd6796dcf3e4f2fe398",
+    "docker/browser-ci.playwright.cjs": "a7a0dccb580188df8bc898cad95ffff874759d3bab824825fdfffd91706da9ee",
+    "docker/browser-ci-server.cjs": "213e549634a5a6806865766493b88bf56351c2b98565847bdfd8af1b63eb0ea5",
+    "docker/browser-ci-flows.spec.cjs": "eb246b532f03202eb788e0a9f475501092549bcbdf4f942729bbf6682879f918",
+    "apps/server/src/browser/config.ts": "d05fb1e7712c2afe5f7484f285c2329bd4f7ed3c57ede661972f1f40630cf02d",
+    "apps/server/src/pipeline/merge.ts": "c2846af8e609612460907f4e9dc9eb873ea24b38e24fa218a0df4bfeb8f42c4d",
+    "package.json": "a90fc33418afa2b9cbf4768524b021135b965ecdf993457505bfae3ac44a8428"
+  }
+}
