@@ -15,6 +15,7 @@ async function openTab(page, tab) {
 }
 
 exports.ready = async ({ page, caseId }) => {
+  if (['groceries', 'wishlist', 'stores'].includes(caseId)) await page.locator('[data-gtoggle="milk"]').waitFor();
   if (caseId === 'wishlist') {
     await openTab(page, 'wishlist');
     await page.locator('[data-want="shirt"] .title').click();
