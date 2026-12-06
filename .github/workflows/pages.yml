@@ -11,7 +11,7 @@ concurrency:
   group: pages
   cancel-in-progress: true
 jobs:
-  deploy:
+  pages-deploy:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -26,6 +26,7 @@ jobs:
         run: |
           mkdir _site
           cp -R index.html styles.css manifest.webmanifest sw.js src icons vendor experimental _site/
+          node --input-type=module -e 'import { writeFileSync } from "node:fs"; import { execFileSync } from "node:child_process"; const servedSha = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim(); writeFileSync("_site/version.json", JSON.stringify({ servedSha }) + "\n");'
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

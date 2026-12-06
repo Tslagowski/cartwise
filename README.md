@@ -39,6 +39,6 @@ npm test         # unit tests for src/lib (offline, node --test)
 - `vendor/zxing.min.js` — @zxing/library 0.21.3 (license in `vendor/zxing.LICENSE`), loaded only when scanning on iPhone
 - `sw.js` — offline cache. **Bump `VERSION` on every release** (and `CARTWISE_VERSION` in `index.html`).
 - `experimental/wardrobe/` — validation preview with its own IndexedDB database and service worker. With `npm start`, open `/experimental/wardrobe/`. Bump its cache version when changing the preview shell.
-- Pushing to `main` runs the tests and deploys to GitHub Pages.
+- Pushing to `main` runs the tests and deploys to GitHub Pages. Its `pages-deploy` job publishes `version.json` with the exact checkout commit as `servedSha`. The lookup service uses the separate `lookup-worker-deploy` job.
 
 See `SPEC.md` for the plan and `decisions.md` for decisions made so far.
