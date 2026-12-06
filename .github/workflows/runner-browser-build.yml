@@ -1,0 +1,54 @@
+name: Browser review build
+run-name: Browser PR ${{ github.event.pull_request.number }} ${{ github.event.pull_request.head.sha }} ${{ github.event.pull_request.base.sha }}
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+  pull-requests: read
+concurrency:
+  group: browser-build-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  browser-build:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: trusted-tools
+          sparse-checkout: .runner/browser-tools
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: project-base
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: project-head
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build isolated browser evidence
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RUNNER_PUBLIC_TOOLS: '1'
+          RUNNER_APPROVED_TOOL_SHA: c1848b9f1e0b74abc320d5a31b3b54421cf02981
+          RUNNER_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          RUNNER_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          RUNNER_PR_NUMBER: ${{ github.event.pull_request.number }}
+          RUNNER_BASE_DIR: ${{ github.workspace }}/project-base
+          RUNNER_HEAD_DIR: ${{ github.workspace }}/project-head
+          RUNNER_OUTPUT_DIR: ${{ github.workspace }}/browser-build
+        run: node trusted-tools/.runner/browser-tools/scripts/browser-build.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: runner-browser-build
+          path: browser-build
+          if-no-files-found: error
+          retention-days: 7
