@@ -1,6 +1,6 @@
 # Cartwise browser checks and Pages tracking
 
-Status — specified on 2026-12-06, awaiting implementation. Implements the owner's requested first Project Runner trial using browser checks, private previews and basic Pages tracking. Runtime baseline is v0.10.2 at `b95ed3b`, including the latest Claude clothing-category and store-management changes.
+Status — C1/C2 implemented in PRs #4/#5; merge, deployment and onboarding activation authorized on 2026-12-06. Implements the owner's requested first Project Runner trial using browser checks, private previews and basic Pages tracking. Runtime baseline is v0.10.2 at `b95ed3b`, including the latest Claude clothing-category and store-management changes.
 
 Runner's companion specification is `Tslagowski/project-runner/docs/cartwise-onboarding.md`. R1/R2 in that document define public browser support and opt-in Pages observation. C1–C4 below are ready to be copied into implementation issues with their dependencies. These identifiers are planning references, not existing issue numbers.
 
@@ -19,7 +19,7 @@ Use the existing vanilla JavaScript app, IndexedDB behavior, offline npm tests, 
 | C3 | Activate public browser evidence and Pages observation | C1/C2 merged, Runner R1/R2 deployed |
 | C4 | Add Wardrobe Preview navigation and prove the complete flow | C3 verified |
 
-C1 and C2 can be implemented independently. Review setup code before merging it. C3 is the one-time activation task. C4 is the first feature Task to enter automatic delivery. File implementation issues without scheduling labels until their dependencies are fulfilled. Cross-repository blockers require explicit issue links and manual release into the queue if Runner cannot resolve them.
+C1 and C2 can be implemented independently. The agent reviews setup code before merging it; the owner delegated this onboarding review and no further owner approval is required for merge, deployment or activation. C3 is the one-time activation task. C4 is the first feature Task to enter automatic delivery. File implementation issues without scheduling labels until their dependencies are fulfilled. Cross-repository blockers require explicit issue links and manual release into the queue if Runner cannot resolve them.
 
 ## C1 — Isolated fixture app and repeatable browser flows
 
@@ -73,7 +73,7 @@ Acceptance
 
 ## C3 — Activate browser evidence and Pages observation
 
-After R1/R2 ship, prepare Cartwise's public browser setup through Runner. Inspect the minimal public tooling bundle and trusted caller diff, then merge the setup PR. The caller uses standard GitHub-hosted Ubuntu and the reviewed public adapter, with synthetic-only artifacts.
+After R1/R2 ship, the agent prepares and reviews Cartwise's public browser setup through Runner without an owner approval pause. Inspect the minimal public tooling bundle and trusted caller diff, then merge the setup PR. The caller uses standard GitHub-hosted Ubuntu and the reviewed public adapter, with synthetic-only artifacts.
 
 Confirm the existing preview gateway on Runner's distinct HTTPS origin. Reuse existing Tailscale/Runner sign-in and enable a missing Serve handler through supported setup. Any account or credential gap must identify the exact missing action and a recheck. The phone needs Tailscale connected for the private preview.
 
@@ -120,10 +120,14 @@ Expected result — the preview opens and Closet/Outfits are usable with experim
 
 ## Completion and future work
 
-C4's recorded automated result plus the owner's phone result complete this onboarding trial. The owner then decides whether the workflow is smooth enough for further Tasks. Full production browser baselines, serialized Pages recovery, automatic rollback, general no-CI merging, and later Wardrobe features require their subsequent milestones.
+C4's recorded automated result plus the owner's phone result complete this onboarding trial. The owner then decides whether the workflow is smooth enough for further Tasks. Owner review is not a prerequisite for the agent to complete C1–C4; actual account/credential gaps and the phone/prototype feedback remain owner inputs. CI, Cross-review, exact-head evidence and trusted-setup verification remain required. Full production browser baselines, serialized Pages recovery, automatic rollback, general no-CI merging, and later Wardrobe features require their subsequent milestones.
 
 ## Local fixture verification
 
 C1 implementation supplies a dependency-free fixture build and server. Use `RUNNER_BROWSER_FIXTURES=1 RUNNER_PREVIEW_BASE=/previews/local/ node scripts/browser-preview.mjs build`, then run `RUNNER_PREVIEW_BASE=/previews/local/ node scripts/browser-preview.mjs serve`. Open `http://127.0.0.1:4173/previews/local/`. Its synthetic Cartwise and Wardrobe databases are namespaced to that preview path. Production source files and databases are used only by the ordinary build.
 
-The trusted Runner harness executes `runner.browser.fixture.cjs` using its pinned Playwright runtime. The four flows cover navigation, wish save/edit/reload, store visibility with preserved trip references, and photo/outfit save/reload. Five screenshot cases cover groceries, the wish editor, stores, closet, and the outfit board. All 63 existing npm tests pass locally. WebKit flows and Chromium phone captures passed locally at a nested preview path. The browser-only Docker harness also passed with external networking disabled, producing 20 phone/desktop before/after screenshots, four passing WebKit flows and 30 static assets. Both local snapshots used the candidate version and synthetic workflow identities. Live GitHub workflow evidence remains pending.
+The trusted Runner harness executes `runner.browser.fixture.cjs` using its pinned Playwright runtime. The four flows cover navigation, wish save/edit/reload, store visibility with preserved trip references, and photo/outfit save/reload. Five screenshot cases cover groceries, the wish editor, stores, closet, and the outfit board. All 64 npm tests pass locally, including exclusion of personal exports and photos from fixture artifacts. WebKit flows and Chromium phone captures passed locally at a nested preview path. The browser-only Docker harness also passed with external networking disabled, producing 20 phone/desktop before/after screenshots, four passing WebKit flows and 30 static assets. Both local snapshots used the candidate version and synthetic workflow identities. Live GitHub workflow evidence remains pending.
+
+## GitHub tracking
+
+[C1 #6](https://github.com/Tslagowski/cartwise/issues/6), [C2 #7](https://github.com/Tslagowski/cartwise/issues/7), [C3 #8](https://github.com/Tslagowski/cartwise/issues/8), [C4 #9](https://github.com/Tslagowski/cartwise/issues/9). Runner dependencies: [R1 #150](https://github.com/Tslagowski/project-runner/issues/150), [R2 #151](https://github.com/Tslagowski/project-runner/issues/151).

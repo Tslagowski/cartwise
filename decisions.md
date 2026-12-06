@@ -34,6 +34,8 @@ Running log from grill sessions. One row per question answered. Big or hard-to-r
 
 | 25 | 2026-12-06 | First Project Runner onboarding trial | Specify isolated browser fixtures, private previews through the existing tailnet service, Pages publication tracking and a first Task adding Wardrobe Preview in Settings. Reuse current hosting and preserve the Wardrobe validation boundary. | Owner approved specifications for browser checks and deployment tracking. See [the ordered implementation Tasks](docs/runner-onboarding.md). | |
 
+| 26 | 2026-12-06 | Delegate onboarding setup review | The agent reviews, merges and activates C1–C4 and the Runner dependencies without another owner approval pause. CI, Cross-review, exact-head evidence, trusted-tooling verification and database isolation remain required. | Owner explicitly authorized merge/deploy and removal of onboarding owner review. Actual account access and the phone/real-piece validation remain owner inputs; later Wardrobe milestones remain gated by feedback. | |
+
 ## Superseded
 Decisions that were later changed. Keep them, so agents don't re-propose them.
 
