@@ -121,6 +121,10 @@ Organized like dedicated list apps (AnyList, Reminders, Bring!), not like the No
 - **v0.10.2 — manage stores:** Settings → Stores (and an Edit chip after the Groceries store chips) lists every store with trip count, a Groceries on/off switch (`stores.onGroceries`, which overrides the app's guess either way; turning off also clears it as a usual store on grocery items) and Delete for stores with no trips (with Undo). Adding a store via + Store on Groceries turns it back on.
 - **Migration:** on load, old records are upgraded (`groceries.status` need|cart|stocked + `aisle`; `wants.brand` + `category` from the old heading, with heading notes like "(wait for $40 deals)" moved into notes).
 
+### Project Runner onboarding trial (specified 2026-12-06)
+
+Follow [docs/runner-onboarding.md](docs/runner-onboarding.md) for the ordered C1–C4 Tasks. Add deterministic browser fixtures and flows, identifiable Pages publication, public-compatible browser evidence through Runner, private tailnet previews, and explicit Pages observation. The first feature Task adds a Wardrobe Preview entry in Settings. Preserve the current store/category features, local data behavior and Wardrobe prototype's validation scope. Record exact-head checks, Cross-review, merge/publication results and the owner's phone check. Full production browser verification and recovery follow separately.
+
 ## 7. Acceptance criteria
 - Given a purchase of "Greek yogurt, 32 oz, $5.99" when I view the product then unit price shows $0.19/oz
 - Given three purchases at $0.19, $0.15, $0.22/oz when I view stats then last, lowest $0.15 and median $0.19 are shown
