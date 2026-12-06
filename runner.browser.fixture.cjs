@@ -138,3 +138,6 @@ exports.flows = {
     expect(await page.locator('#board-grid img').evaluateAll((images) => images.every((image) => image.complete && image.naturalWidth > 0))).toBe(true);
   },
 };
+
+// Intentional failure for activation; restored before this disposable PR is closed.
+exports.flows.navigation = async () => { throw new Error('Intentional activation gate failure'); };

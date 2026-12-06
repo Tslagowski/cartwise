@@ -2099,3 +2099,5 @@ async function start() {
 }
 
 start();
+
+// Disposable Runner activation probe; no runtime behavior change.
