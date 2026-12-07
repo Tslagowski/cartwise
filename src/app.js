@@ -1777,6 +1777,11 @@ async function openSettings() {
       <p class="sub">${persisted ? 'Persistent storage is on, so Safari won’t clear your data on its own.' : 'Storage isn’t marked persistent yet. Adding Cartwise to your Home Screen helps; exporting regularly keeps you safe either way.'}</p>
       ${persisted ? '' : '<button type="button" class="btn" data-persist>Request persistent storage</button>'}
     </div>
+    <h3>Wardrobe Preview</h3>
+    <div class="group-box form">
+      <p class="sub">Experimental, local to this phone and not backed up.</p>
+      <a class="btn" href="experimental/wardrobe/">Wardrobe Preview</a>
+    </div>
     <h3>Tips</h3>
     <div class="group-box form"><p class="sub">Tap the circle to put a grocery item in your cart; tap anywhere else on a row to edit it. Swipe left on a row to see Remove, Bought or Delete. Nothing happens until you tap a button, and deletes can be undone.</p></div>
     <p class="sub version">Cartwise v${window.CARTWISE_VERSION || ''} · ${S.trips.length} trips · ${S.products.length} items priced</p>`;
