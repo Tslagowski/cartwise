@@ -60,10 +60,24 @@ exports.flows = {
     await openTab(page, 'wishlist');
     await page.locator('#add-btn').click();
     const form = page.locator('#sheet');
-    await form.locator('[name="name"]').fill('Trial linen shirt');
-    await form.locator('[name="brand"]').fill('Sample maker');
-    await form.locator('[name="details"]').fill('M, green');
+    // A mobile dialog can still be moving/focusing while fill() is actionable.
+    // Click each field first so WebKit settles its position and focus before typing.
+    for (const [name, value] of [['name', 'Trial linen shirt'], ['brand', 'Sample maker'], ['details', 'M, green']]) {
+      const input = form.locator(`[name="${name}"]`);
+      await input.click();
+      await expect(input).toBeFocused();
+      await input.fill(value);
+      await expect(input).toHaveValue(value);
+    }
+    const details = form.locator('[name="details"]');
+    // Commit the mobile text field before scrolling to the category chips.
+    await details.press('Tab');
+    await expect(details).toHaveValue('M, green');
     await form.locator('label.chip').filter({ hasText: /^Tops$/ }).click();
+    await expect(form.locator('[name="name"]')).toHaveValue('Trial linen shirt');
+    await expect(form.locator('[name="brand"]')).toHaveValue('Sample maker');
+    await expect(details).toHaveValue('M, green');
+    await expect(form.locator('[name="category"][value="Tops"]')).toBeChecked();
     await form.locator('[data-save]').click();
     await expect(form).not.toBeVisible();
     await page.getByText('Trial linen shirt', { exact: true }).click();
