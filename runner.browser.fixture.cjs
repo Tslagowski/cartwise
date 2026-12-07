@@ -50,6 +50,14 @@ exports.flows = {
       await openTab(page, tab);
       await expect(page.locator('#title')).toHaveText(title);
     }
+    await page.locator('#settings-btn').click();
+    await page.getByRole('link', { name: 'Wardrobe Preview' }).click();
+    await expect(page.locator('#closet-grid img').first()).toBeVisible();
+    await expect(page.locator('.notice')).toContainText('Experimental');
+    await page.locator('#outfits-tab').click();
+    await expect(page.locator('#outfits-title')).toBeVisible();
+    await expect(page.locator('.notice')).toContainText('Local · not backed up');
+    await navigate(page, origin);
     for (const width of [375, 390, 430]) {
       await page.setViewportSize({ width, height: 850 });
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
