@@ -2102,3 +2102,4 @@ start();
 
 // Disposable Runner activation probe; no runtime behavior change.
 // Retry after enabling the narrowly scoped Actions event policy.
+// Advance the disposable PR head to verify stale evidence rejection.
