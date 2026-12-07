@@ -62,8 +62,16 @@ exports.flows = {
     const form = page.locator('#sheet');
     await form.locator('[name="name"]').fill('Trial linen shirt');
     await form.locator('[name="brand"]').fill('Sample maker');
-    await form.locator('[name="details"]').fill('M, green');
+    const details = form.locator('[name="details"]');
+    await details.fill('M, green');
+    // Commit the mobile text field before scrolling to the category chips.
+    await details.press('Tab');
+    await expect(details).toHaveValue('M, green');
     await form.locator('label.chip').filter({ hasText: /^Tops$/ }).click();
+    await expect(form.locator('[name="name"]')).toHaveValue('Trial linen shirt');
+    await expect(form.locator('[name="brand"]')).toHaveValue('Sample maker');
+    await expect(details).toHaveValue('M, green');
+    await expect(form.locator('[name="category"][value="Tops"]')).toBeChecked();
     await form.locator('[data-save]').click();
     await expect(form).not.toBeVisible();
     await page.getByText('Trial linen shirt', { exact: true }).click();
