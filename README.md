@@ -36,7 +36,7 @@ npm test         # unit tests for src/lib (offline, node --test)
 
 - `src/lib/` — pure logic (units, stats, backup, Notes parser), unit-tested
 - `src/app.js` — UI; `src/db.js` — IndexedDB wrapper; `src/scanner.js` — barcode scanner
-- `vendor/zxing.min.js` — @zxing/library 0.21.3 (license in `vendor/zxing.LICENSE`), loaded only when scanning on iPhone
+- `vendor/zxing.min.js` — @zxing/library 0.23.0 (license in `vendor/zxing.LICENSE`), loaded only when scanning on iPhone
 - `sw.js` — offline cache. **Bump `VERSION` on every release** (and `CARTWISE_VERSION` in `index.html`).
 - `experimental/wardrobe/` — validation preview with its own IndexedDB database and service worker. With `npm start`, open `/experimental/wardrobe/`. Bump its cache version when changing the preview shell.
 - Pushing to `main` runs the tests and deploys to GitHub Pages. Its `pages-deploy` job publishes `version.json` with the exact checkout commit as `servedSha`. The lookup service uses the separate `lookup-worker-deploy` job.
