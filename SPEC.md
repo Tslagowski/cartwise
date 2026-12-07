@@ -69,7 +69,7 @@ Just me, on an iPhone 14 Pro Max, in Safari or from the home screen.
   - `settings` {id, value} — `domainBrands`: { [host]: brand }; `hostStores`: { [host]: store name }; `brandSizes`: { [brand lowercase]: { brand, sizes: [string] } }
   - `groceries` {id, name, brand, qty, details, boughtDates?, snoozeUntil?, aisle, store, status: need|cart|stocked, lastBought?, createdAt, v}
 - **External services:** Cartwise lookup Worker on Cloudflare's free plan (100k requests/day; set up by the user, deployed from this repo). Microlink (`api.microlink.io`, free tier, no key; as of 2026-11 the free plan allows only 5 lookups/day, reported in `x-rate-limit-*` headers) only when "From link" is tapped on a wishlist item. Nothing else leaves the phone.
-- **Vendored libraries:** `vendor/zxing.min.js` (@zxing/library 0.21.3, lazy-loaded for barcode scanning on iPhone, where Safari has no BarcodeDetector).
+- **Vendored libraries:** `vendor/zxing.min.js` (@zxing/library 0.23.0, lazy-loaded for barcode scanning on iPhone, where Safari has no BarcodeDetector).
 - **Tests:** pure logic (unit conversion, stats, export/import shape) in `src/lib/`, tested with `node --test`, offline.
 
 ## 6. Milestones

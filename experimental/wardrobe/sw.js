@@ -1,8 +1,8 @@
 const PREFIX = 'cartwise-wardrobe-preview-';
-const CACHE = PREFIX + '1';
+const CACHE = PREFIX + '2';
 const SHELL = [
   './', './index.html', './style.css', './app.js', './model.js', './storage.js', './photo.js',
-  './manifest.webmanifest', '../../icons/apple-touch-icon.png', '../../icons/icon-192.png', '../../icons/icon-512.png',
+  './manifest.webmanifest', '../../icons/icon.svg', '../../icons/apple-touch-icon.png', '../../icons/icon-192.png', '../../icons/icon-512.png',
 ];
 
 self.addEventListener('install', (event) => {
