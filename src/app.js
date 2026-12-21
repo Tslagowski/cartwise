@@ -11,6 +11,7 @@ import { runningLow, addBoughtDate } from './lib/restock.js';
 import { addSize, removeSize, sizeSuggestions } from './lib/sizes.js';
 import { SORTS, GROUPS, sortWants, rankBetween, normalizeRanks } from './lib/wantsort.js';
 import { extractUrl, hostOf, cleanTitle, guessBrand, storeForLink } from './lib/linkfill.js';
+import { searchItems } from './lib/search.js';
 
 // ---------- state ----------
 let S = { stores: [], products: [], trips: [], lines: [], wants: [], groceries: [], settings: [] };
@@ -468,6 +469,7 @@ const aisleIndex = (a) => {
 };
 const groceryStores = () => storeNames();
 const inStoreFilter = (g) => !ui.storeFilter || !g.store || g.store === ui.storeFilter;
+const groceryFields = (g) => [g.name, g.brand, g.details, g.aisle, g.store];
 
 function renderGroceries() {
   const items = S.groceries.filter(inStoreFilter);
@@ -502,6 +504,20 @@ function renderGroceries() {
   };
   const byAisle = (xs) =>
     groupBy([...xs].sort((a, b) => aisleIndex(a.aisle) - aisleIndex(b.aisle) || a.name.localeCompare(b.name)), (g) => g.aisle || 'Other');
+  // Search looks through every usual, not just the selected store, and says when a match is already on your list.
+  const uq = (ui.usualSearch || '').trim();
+  const usualChip = (g) => `<button class="chip usual" data-usual="${g.id}"><span>${esc(g.name)}</span>${variantLabel(g) ? `<span class="chip-sub">${esc(variantLabel(g))}</span>` : ''}</button>`;
+  const usualResults = () => {
+    const hits = searchItems(S.groceries, uq, groceryFields);
+    const add = hits.filter((g) => g.status === 'stocked');
+    const listed = hits.filter((g) => g.status !== 'stocked');
+    const otherStore = add.filter((g) => !inStoreFilter(g)).length;
+    return `<p class="sub hint-line">${add.length ? `${add.length} match${add.length > 1 ? 'es' : ''} · tap to add${otherStore ? ` · ${otherStore} usually from another store` : ''}` : 'No usuals match.'}</p>
+      ${add.length ? `<div class="chips wrap">${add.map(usualChip).join('')}</div>` : ''}
+      ${listed.length ? `<div class="usual-group"><div class="usual-aisle">Already on your list</div><div class="chips wrap">${listed
+        .map((g) => `<button class="chip usual listed" data-gopen="${g.id}"><span>${esc(g.name)}</span><span class="chip-sub">${[variantLabel(g), g.status === 'cart' ? 'in cart' : 'on list'].filter(Boolean).map(esc).join(' · ')}</span></button>`).join('')}</div></div>` : ''}
+      ${add.some((g) => lc(g.name) === lc(uq)) || listed.some((g) => lc(g.name) === lc(uq)) ? '' : `<button type="button" class="btn ghost usual-new" data-usual-new>+ Add “${esc(uq)}” as a new item</button>`}`;
+  };
 
   return `
     ${S.groceries.length ? `<div class="chips scroll" role="tablist">${['', ...stores]
@@ -516,10 +532,10 @@ function renderGroceries() {
       ? byAisle(need).map(([a, xs]) => `<section class="group"><h3>${esc(a)}</h3><ul class="list">${xs.map(row).join('')}</ul></section>`).join('')
       : `<div class="empty">${S.groceries.length ? (low.length ? 'Nothing on your list yet. Add what’s running low above, or tap your usuals below.' : '<b>All set.</b><br>Nothing on your list. Add items above or tap your usuals below.') : 'Your grocery list is empty.<br><button class="btn ghost" data-notes-import="groceries">Paste a list from Notes</button>'}</div>`}
     ${cart.length ? `<section class="group"><h3>In cart · ${cart.length}</h3><ul class="list">${cart.map(row).join('')}</ul></section>` : ''}
-    ${usuals.length ? `<details class="usuals" ${(ui.usualsOpen ?? !need.length) ? 'open' : ''}><summary>Your usuals · ${usuals.length}</summary>
+    ${S.groceries.some((g) => g.status === 'stocked') ? `<div class="usual-search"><input id="usual-search" type="search" placeholder="Search your usuals" enterkeyhint="search" autocomplete="off" aria-label="Search your usuals" value="${esc(ui.usualSearch || '')}">${uq ? '<button type="button" class="clear-search" data-usual-clear aria-label="Clear search">✕</button>' : ''}</div>` : ''}
+    ${uq ? `<div class="usuals usual-results">${usualResults()}</div>` : usuals.length ? `<details class="usuals" ${(ui.usualsOpen ?? !need.length) ? 'open' : ''}><summary>Your usuals · ${usuals.length}</summary>
       <p class="sub hint-line">Tap to add back to your list.</p>
-      ${byAisle(usuals).map(([a, xs]) => `<div class="usual-group"><div class="usual-aisle">${esc(a)}</div><div class="chips wrap">${xs
-        .map((g) => `<button class="chip usual" data-usual="${g.id}"><span>${esc(g.name)}</span>${variantLabel(g) ? `<span class="chip-sub">${esc(variantLabel(g))}</span>` : ''}</button>`).join('')}</div></div>`).join('')}
+      ${byAisle(usuals).map(([a, xs]) => `<div class="usual-group"><div class="usual-aisle">${esc(a)}</div><div class="chips wrap">${xs.map(usualChip).join('')}</div></div>`).join('')}
     </details>` : ''}
     ${cart.length ? `<div class="actions sticky"><button class="btn primary" data-finish>Finish shopping · ${cart.length} in cart</button></div>` : ''}`;
 }
@@ -531,7 +547,7 @@ function wireQuickAdd() {
   const matches = () => {
     const q = lc(input.value);
     if (!q) return [];
-    return S.groceries.filter((g) => g.status !== 'need' && [g.name, g.brand, g.details].some((x) => lc(x).includes(q))).slice(0, 6);
+    return searchItems(S.groceries.filter((g) => g.status !== 'need'), q, groceryFields).slice(0, 8);
   };
   const showSuggest = (m, offerNew) => {
     const typed = input.value.trim();
@@ -1850,7 +1866,7 @@ function render() {
   const view = { groceries: renderGroceries, wishlist: renderWishlist, prices: renderPrices }[tab];
   const main = $('#main');
   const focusId = document.activeElement?.id;
-  const keepFocus = ['price-search', 'want-search'].includes(focusId);
+  const keepFocus = ['price-search', 'want-search', 'usual-search'].includes(focusId);
   main.innerHTML = view();
   if (keepFocus) {
     const s = $('#' + focusId);
@@ -1860,6 +1876,7 @@ function render() {
   if (tab === 'groceries') {
     wireQuickAdd();
     $('.usuals')?.addEventListener('toggle', (e) => (ui.usualsOpen = e.target.open));
+    $('#usual-search')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') e.target.blur(); });
   }
   $('#title').textContent = TITLES[tab];
   document.title = `${TITLES[tab]} · Cartwise`;
@@ -1948,7 +1965,8 @@ function wire() {
   enableSwipe(main);
   enableDrag(main);
   main.addEventListener('input', (e) => {
-    if (e.target.id === 'price-search' || e.target.id === 'want-search') render();
+    if (e.target.id === 'usual-search') ui.usualSearch = e.target.value;
+    if (['price-search', 'want-search', 'usual-search'].includes(e.target.id)) render();
   });
   // While a row is open, a tap anywhere except its buttons just closes it.
   document.addEventListener('click', (e) => {
@@ -2013,6 +2031,20 @@ function wire() {
       await reload();
       return toast(`Added ${ids.length} items`);
     }
+    if (t('[data-usual-clear]')) {
+      ui.usualSearch = '';
+      render();
+      return $('#usual-search')?.focus();
+    }
+    if (t('[data-usual-new]')) {
+      const { name, details } = splitItemName((ui.usualSearch || '').trim());
+      if (!name) return;
+      await write([{ store: 'groceries', put: { id: newId(), name, brand: '', details, qty: '', aisle: aisleFor(name), store: ui.storeFilter, status: 'need', createdAt: new Date().toISOString(), v: SCHEMA } }]);
+      ui.usualSearch = '';
+      haptic();
+      await reload();
+      return toast(`Added ${name}`);
+    }
     if (t('[data-gopen]')) return openGrocery(S.groceries.find((x) => x.id === t('[data-gopen]').dataset.gopen));
     if (t('[data-usual]')) {
       const g = S.groceries.find((x) => x.id === t('[data-usual]').dataset.usual);
@@ -2024,7 +2056,7 @@ function wire() {
         await reload();
       });
       if (!fromChip) $('[data-quick-add] input')?.focus();
-      return toast(`Added ${variantLabel(g) ? `${g.name} · ${variantLabel(g)}` : g.name}`);
+      return toast(`Added ${variantLabel(g) ? `${g.name} · ${variantLabel(g)}` : g.name}${inStoreFilter(g) ? '' : ` to your ${g.store} list`}`);
     }
     if (t('[data-newchip=store-filter]'))
       return openNewChip(t('[data-newchip=store-filter]'), 'Store name', async (v) => {

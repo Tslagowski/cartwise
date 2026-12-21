@@ -37,6 +37,7 @@ if (mode === 'build') {
     'src/lib/migrate.js',
     'src/lib/notes.js',
     'src/lib/restock.js',
+    'src/lib/search.js',
     'src/lib/sizes.js',
     'src/lib/spark.js',
     'src/lib/stats.js',

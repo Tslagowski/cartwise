@@ -1,5 +1,5 @@
 // Bump VERSION on every deploy so phones pick up the new files.
-const VERSION = 'cartwise-v0.10.5';
+const VERSION = 'cartwise-v0.10.6';
 const EXPERIMENTAL_PATH = new URL('./experimental/', self.registration.scope).pathname;
 const SHELL = [
   './',
@@ -19,6 +19,7 @@ const SHELL = [
   './src/lib/sizes.js',
   './src/lib/wantsort.js',
   './src/lib/linkfill.js',
+  './src/lib/search.js',
   './src/scanner.js',
   './vendor/zxing.min.js',
   './icons/icon.svg',
